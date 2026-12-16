@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WhatsApp Answering Bot</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101418;color:#edf2f4}
+body{max-width:900px;margin:0 auto;padding:24px}h1{font-size:1.6rem}h2{font-size:1.1rem;margin-top:28px}
+.panel{background:#1a2229;border:1px solid #33414b;border-radius:14px;padding:16px;margin:14px 0}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}button,input{font:inherit;border-radius:8px;padding:9px;background:#26343e;color:inherit;border:1px solid #52616b}
+button{cursor:pointer}button.primary{background:#166b52;border-color:#258a6c}button.danger{background:#642f36}
+small,.muted{color:#aebbc3}code{overflow-wrap:anywhere}img.qr{width:230px;max-width:100%;background:white;padding:8px;border-radius:8px}
+.item{padding:10px 0;border-top:1px solid #33414b}.item:first-child{border-top:0}.tag{font-size:.8rem;color:#aebbc3}
+</style>
+</head>
+<body>
+<h1>WhatsApp Answering Bot</h1>
+<p class="muted">Personal-account linked-device prototype. Keep your dashboard private.</p>
+<div class="panel">
+  <div class="row"><strong>Connection:</strong><span id="connection">Checking…</span><span id="counts" class="muted"></span></div>
+  <div id="qrbox"></div>
+</div>
+<div class="panel">
+  <h2>Automatic sending</h2>
+  <p class="muted">Off by default. Only chats in your allowlist can be considered for AI replies. Group replies require a mention or a reply to the bot.</p>
+  <label><input type="checkbox" id="autoSend"> Enable automatic sending</label>
+  <p id="sendStatus" class="muted"></p>
+</div>
+<div class="panel">
+  <h2>Allowed contacts and groups</h2>
+  <p class="muted">New chats are not enabled automatically. Add only exact JIDs you want the bot to answer.</p>
+  <form id="addChat" class="row">
+    <input name="jid" placeholder="Chat JID" required style="flex:1;min-width:220px">
+    <input name="name" placeholder="Display name">
+    <select name="kind"><option value="contact">Contact</option><option value="group">Group</option></select>
+    <button class="primary">Add & allow</button>
+  </form>
+  <div id="chats"></div>
+</div>
+<div class="panel">
+  <h2>Learn your texting style</h2>
+  <p class="muted">Import a WhatsApp chat-export .txt file. Only lines matching your exact sender label are saved as style examples; other participants' messages are discarded.</p>
+  <form id="styleForm">
+    <div class="row"><input type="file" name="file" accept=".txt,text/plain" required><input name="mineLabel" placeholder="Your sender label (e.g. You)" required><button class="primary">Import my messages</button></div>
+  </form>
+  <p id="styleStatus" class="muted"></p>
+</div>
+<div class="panel">
+  <h2>Recent drafts / review items</h2>
+  <div id="drafts"></div>
+</div>
+<script>
+async function api(url,options={}){const r=await fetch(url,options);const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||r.statusText);return data}
+async function refresh(){
+ try{
+  const s=await api('/api/status');
+  document.getElementById('connection').textContent=s.connection;
+  document.getElementById('counts').textContent=' · '+s.allowedChats+' allowed · '+s.styleSamples+' style samples';
+  document.getElementById('autoSend').checked=s.autoSend;
+  document.getElementById('sendStatus').textContent=s.autoSend?'Automatic sending is ON.':'Automatic sending is OFF.';
+  document.getElementById('qrbox').innerHTML=s.qr?'<p>Scan in WhatsApp → Linked devices → Link a device:</p><img class="qr" alt="WhatsApp linking QR code" src="'+s.qr+'">':'';
+  const chats=await api('/api/chats');
+  document.getElementById('chats').innerHTML=chats.map(c=>'<div class="item row"><div style="flex:1"><strong>'+escapeHtml(c.name)+'</strong><div class="tag">'+escapeHtml(c.kind)+' · <code>'+escapeHtml(c.jid)+'</code></div></div><label><input type="checkbox" '+(c.allowed?'checked':'')+' data-jid="'+escapeHtml(c.jid)+'"> Allow replies</label></div>').join('')||'<p class="muted">No chats discovered yet. You can add a JID manually.</p>';
+  document.querySelectorAll('[data-jid]').forEach(el=>el.addEventListener('change',async()=>{await api('/api/chats/'+encodeURIComponent(el.dataset.jid),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({allowed:el.checked})});refresh()}));
+  const drafts=await api('/api/drafts');
+  document.getElementById('drafts').innerHTML=drafts.map(d=>'<div class="item"><strong>'+escapeHtml(d.name||d.jid)+'</strong><p>'+escapeHtml(d.body)+'</p><button data-draft="'+d.id+'">Dismiss</button></div>').join('')||'<p class="muted">No review items.</p>';
+  document.querySelectorAll('[data-draft]').forEach(el=>el.addEventListener('click',async()=>{await api('/api/drafts/'+el.dataset.draft,{method:'DELETE'});refresh()}));
+ }catch(e){document.getElementById('connection').textContent=e.message}
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+document.getElementById('addChat').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target);try{await api('/api/chats',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(f))});e.target.reset();refresh()}catch(err){alert(err.message)}});
+document.getElementById('autoSend').addEventListener('change',async e=>{try{await api('/api/settings/auto-send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:e.target.checked})});refresh()}catch(err){e.target.checked=false;alert(err.message)}});
+document.getElementById('styleForm').addEventListener('submit',async e=>{e.preventDefault();const data=new FormData(e.target);try{const r=await api('/api/style/import',{method:'POST',body:data});document.getElementById('styleStatus').textContent='Imported '+r.imported+' of your own messages as style samples.';refresh()}catch(err){alert(err.message)}});
+refresh();setInterval(refresh,10000);
+</script>
+</body></html>
