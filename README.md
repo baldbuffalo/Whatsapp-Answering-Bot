@@ -26,7 +26,7 @@ npm install
 npm start
 ```
 
-Open `http://localhost:3000`, sign in with `DASHBOARD_PASSWORD`, and scan the QR code using WhatsApp on your phone: **Settings → Linked devices → Link a device**.
+Open `http://localhost:3000` and sign in with `DASHBOARD_PASSWORD`. If you have a second screen, scan the QR code using WhatsApp → Linked devices → Link a device. If you only have one phone, use the dashboard's pairing-code form: in WhatsApp open **Settings → Linked devices → Link a device → Link with phone number instead**, then enter the phone number with country code in the dashboard and type the generated code into WhatsApp.
 
 ## Configure safely
 
