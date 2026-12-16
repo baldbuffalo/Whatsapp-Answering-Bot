@@ -19,6 +19,11 @@ small,.muted{color:#aebbc3}code{overflow-wrap:anywhere}img.qr{width:230px;max-wi
 <div class="panel">
   <div class="row"><strong>Connection:</strong><span id="connection">Checking…</span><span id="counts" class="muted"></span></div>
   <div id="qrbox"></div>
+  <form id="pairForm" class="row" style="margin-top:12px">
+    <input name="phoneNumber" inputmode="numeric" placeholder="Phone number with country code" required>
+    <button class="primary">Get linking code</button>
+  </form>
+  <p id="pairStatus" class="muted">On your phone: WhatsApp → Linked devices → Link a device → Link with phone number instead. Enter the code shown here.</p>
 </div>
 <div class="panel">
   <h2>Automatic sending</h2>
@@ -68,6 +73,7 @@ async function refresh(){
  }catch(e){document.getElementById('connection').textContent=e.message}
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+document.getElementById('pairForm').addEventListener('submit',async e=>{e.preventDefault();const phoneNumber=new FormData(e.target).get('phoneNumber');try{const r=await api('/api/pairing-code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phoneNumber})});document.getElementById('pairStatus').textContent='Linking code: '+r.code+' — enter it in WhatsApp on your phone.'}catch(err){document.getElementById('pairStatus').textContent=err.message}});
 document.getElementById('addChat').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target);try{await api('/api/chats',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(f))});e.target.reset();refresh()}catch(err){alert(err.message)}});
 document.getElementById('autoSend').addEventListener('change',async e=>{try{await api('/api/settings/auto-send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:e.target.checked})});refresh()}catch(err){e.target.checked=false;alert(err.message)}});
 document.getElementById('styleForm').addEventListener('submit',async e=>{e.preventDefault();const data=new FormData(e.target);try{const r=await api('/api/style/import',{method:'POST',body:data});document.getElementById('styleStatus').textContent='Imported '+r.imported+' of your own messages as style samples.';refresh()}catch(err){alert(err.message)}});
