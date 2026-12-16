@@ -236,8 +236,8 @@ async function connectWhatsApp() {
 }
 
 app.post('/api/pairing-code', async (req, res) => {
-  const phoneNumber = String(req.body?.phoneNumber || '').replace(/\\D/g, '');
-  if (!/^\\d{8,15}$/.test(phoneNumber)) return res.status(400).json({ error: 'Enter your number with country code, digits only.' });
+  const phoneNumber = String(req.body?.phoneNumber || '').replace(/\D/g, '');
+  if (!/^\d{8,15}$/.test(phoneNumber)) return res.status(400).json({ error: 'Enter your number with country code, digits only.' });
   if (!sock || connectionState === 'connected') return res.status(409).json({ error: 'The WhatsApp connection is not waiting for a new pairing code.' });
   try {
     const code = await sock.requestPairingCode(phoneNumber);
